@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum SessionStatus {
+  UPCOMING
+  COMPLETED
+  CANCELED
+}
+
+/**
+ * NextAuth models
+ */
+model User {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+
+  role        Role      @default(STUDENT)
+  surname     String?
+  age         Int?
+  gender      String?
+  dateOfBirth DateTime?
+  avatar      String?
+
+  calendarAccessToken    String?
+  calendarRefreshToken   String?
+  calendarTokenExpiresAt DateTime?
+
+  accounts         Account[]
+  sessions         Session[]
+  availabilities   Availability[]
+  lessonsAsStudent Lesson[]       @relation("StudentLessons")
+  lessonsAsTeacher Lesson[]       @relation("TeacherLessons")
+}
+
+model Account {
+  id                String @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+
+  refresh_token String?
+  access_token  String?
+  expires_at    Int?
+  token_type    String?
+  scope         String?
+  id_token      String?
+  session_state String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+/**
+ * App models
+ */
+model Lesson {
+  id        String        @id @default(cuid())
+  studentId String
+  teacherId String
+  startTime DateTime
+  endTime   DateTime
+  meetLink  String?
+  status    SessionStatus @default(UPCOMING)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  student User @relation("StudentLessons", fields: [studentId], references: [id])
+  teacher User @relation("TeacherLessons", fields: [teacherId], references: [id])
+
+  @@index([studentId])
+  @@index([teacherId])
+  @@index([startTime])
+}
+
+model Availability {
+  id        String   @id @default(cuid())
+  teacherId String
+  teacher   User     @relation(fields: [teacherId], references: [id])
+  startTime DateTime
+  endTime   DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([teacherId])
+  @@index([startTime])
+}
